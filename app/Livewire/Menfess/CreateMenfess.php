@@ -11,6 +11,7 @@ use App\Services\MenfessContentFilterResult;
 use App\Services\MenfessContentFilterService;
 use App\Services\MenfessImageRenderer;
 use App\Services\PublicationEligibilityService;
+use App\Services\Publishing\InstagramQuotaService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -114,6 +115,15 @@ class CreateMenfess extends Component
         $reviewReasons = $isDraft ? [] : array_merge($contentFilter->reviewReasons, app(MenfessAutoReviewService::class)->reasons($contentFilter->body));
         if (! $isDraft && in_array('x', $validated['platforms'], true) && mb_strlen($contentFilter->body) > 280) {
             throw ValidationException::withMessages(['body' => 'Teks untuk X maksimal 280 karakter setelah penyensoran.']);
+        }
+
+        if (! $isDraft && in_array('instagram', $validated['platforms'], true)) {
+            $quotaService = app(InstagramQuotaService::class);
+            if (! $quotaService->isAvailable()) {
+                throw ValidationException::withMessages([
+                    'platforms' => 'Kuota posting Instagram Meta sedang penuh atau tidak tersedia saat ini. Silakan coba beberapa saat lagi atau pilih kanal X.',
+                ]);
+            }
         }
 
         [$menfess, $publicationIds] = DB::transaction(function () use ($validated, $contentFilter, $reviewReasons, $isDraft) {

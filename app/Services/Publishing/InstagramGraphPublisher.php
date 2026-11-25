@@ -153,6 +153,20 @@ class InstagramGraphPublisher implements SocialPublisher
                 'message' => $message,
             ]);
 
+            if ((int) $errorCode === 9 && (int) $errorSubcode === 2207042) {
+                try {
+                    $state = app(InstagramQuotaService::class)->getState();
+                    $state->update([
+                        'status' => 'exhausted',
+                        'quota_usage' => $state->quota_total,
+                        'last_error' => 'Meta content publishing limit reached (50/50).',
+                        'synced_at' => now(),
+                    ]);
+                } catch (\Throwable) {
+                    // Do not fail publication exception handling if quota state write fails
+                }
+            }
+
             $codeLabel = $errorCode !== null ? ', code '.(string) $errorCode : '';
             $subcodeLabel = $errorSubcode !== null ? ', subcode '.(string) $errorSubcode : '';
             $traceLabel = $traceId !== null ? ', trace '.$traceId : '';

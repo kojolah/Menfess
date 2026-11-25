@@ -7,6 +7,7 @@ use App\Models\Menfess;
 use App\Models\PublicationUsage;
 use App\Models\User;
 use App\Models\Wallet;
+use App\Services\Publishing\InstagramQuotaService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,6 +28,8 @@ class PublicationEligibilityService
      *     global_remaining_today: int,
      *     global_limit: int,
      *     global_exhausted: bool,
+     *     instagram_quota_available: bool,
+     *     instagram_remaining_slots: int,
      *     reset_time: string,
      *     next_free_at: ?Carbon,
      *     token_cost: int,
@@ -75,6 +78,10 @@ class PublicationEligibilityService
             $nextFreeAt = null;
         }
 
+        $instagramQuotaService = app(InstagramQuotaService::class);
+        $instagramQuotaAvailable = $instagramQuotaService->isAvailable();
+        $instagramRemainingSlots = $instagramQuotaService->getEffectiveRemainingSlots();
+
         return [
             'free_instagram' => $freeInstagram,
             'used_today' => $usedToday,
@@ -84,6 +91,8 @@ class PublicationEligibilityService
             'global_remaining_today' => $globalRemainingToday,
             'global_limit' => $globalLimit,
             'global_exhausted' => $globalExhausted,
+            'instagram_quota_available' => $instagramQuotaAvailable,
+            'instagram_remaining_slots' => $instagramRemainingSlots,
             'reset_time' => '00:00 WIB',
             'next_free_at' => $nextFreeAt?->greaterThan($now) ? $nextFreeAt : null,
             'token_cost' => $tokenCost,
@@ -121,6 +130,15 @@ class PublicationEligibilityService
                 throw ValidationException::withMessages([
                     'platforms' => 'Saldo token kurang '.number_format($quote['shortfall']).' token. Silakan top up token via QRIS untuk melanjutkan.',
                 ]);
+            }
+
+            if (in_array('instagram', $menfess->platforms ?? [], true)) {
+                $quotaService = app(InstagramQuotaService::class);
+                if (! $quotaService->lockAndReserveSlot()) {
+                    throw ValidationException::withMessages([
+                        'platforms' => 'Kuota posting Instagram Meta sedang penuh atau tidak tersedia saat ini. Silakan coba beberapa saat lagi atau pilih kanal X.',
+                    ]);
+                }
             }
 
             $costs = config('menfess.publication_token_costs', ['instagram' => 2, 'x' => 1]);

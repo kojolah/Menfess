@@ -33,6 +33,7 @@
                     @endif
                     @if (auth()->user()->hasRole(\App\UserRole::Publisher, \App\UserRole::SuperAdmin))
                         <a class="flex min-h-12 items-center justify-between rounded-xl bg-[#fff2c8] px-4 py-3 font-extrabold text-[#0b2d59] transition hover:bg-[#ffe89c]" href="{{ route('admin.publications.index') }}">Publication center <span aria-hidden="true">→</span></a>
+                        <a class="flex min-h-12 items-center justify-between rounded-xl bg-[#fce7ef] px-4 py-3 font-extrabold text-[#0b2d59] transition hover:bg-[#f9d2e0]" href="{{ route('admin.instagram-quota.index') }}">Kuota Instagram Meta <span aria-hidden="true">→</span></a>
                     @endif
                     @if (auth()->user()->hasRole(\App\UserRole::SuperAdmin))
                         <a class="flex min-h-12 items-center justify-between rounded-xl bg-[#eaf5ed] px-4 py-3 font-extrabold text-[#0b2d59] transition hover:bg-[#d9eddf]" href="{{ route('admin.content-filters.index') }}">Filter konten otomatis <span aria-hidden="true">→</span></a>

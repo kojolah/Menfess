@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\ContentFilterController;
 use App\Http\Controllers\GeneratedImageController;
+use App\Http\Controllers\InstagramQuotaController;
 use App\Http\Controllers\MenfessAttachmentController;
 use App\Http\Controllers\MenfessController;
 use App\Http\Controllers\ModerationController;
@@ -62,5 +63,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware(['role:publisher,super_admin', 'throttle:30,1'])->prefix('admin/publications')->name('admin.publications.')->group(function () {
         Route::get('/', [PublicationController::class, 'index'])->name('index');
         Route::post('/{publication}/schedule', [PublicationController::class, 'schedule'])->name('schedule');
+    });
+    Route::middleware(['role:publisher,super_admin', 'throttle:10,1'])->prefix('admin/instagram-quota')->name('admin.instagram-quota.')->group(function () {
+        Route::get('/', [InstagramQuotaController::class, 'index'])->name('index');
+        Route::post('/sync', [InstagramQuotaController::class, 'sync'])->name('sync');
     });
 });
