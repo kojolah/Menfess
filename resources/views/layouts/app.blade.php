@@ -4,28 +4,28 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? config('app.name', 'Unwarfess') }}</title>
+    <title>{{ $title ?? config('app.name', 'Universitasfess') }}</title>
 
-    <meta name="title" content="Unwarfess — Voice of Warmadewa Students">
-    <meta name="description" content="Unwarfess adalah platform menfess otomatis untuk mahasiswa Universitas Warmadewa. Kirim pesan anonim ke Instagram dan X.">
-    <meta name="keywords" content="Unwarfess, Warmadewa, menfess Warmadewa, confession mahasiswa">
-    <meta name="author" content="Unwarfess">
+    <meta name="title" content="Universitasfess — Voice of Students">
+    <meta name="description" content="Universitasfess adalah platform menfess otomatis untuk mahasiswa Universitas. Kirim pesan anonim ke Instagram dan X.">
+    <meta name="keywords" content="Universitasfess,, menfess, confession mahasiswa">
+    <meta name="author" content="Universitasfess">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#0b2d59">
 
     <link rel="canonical" href="{{ config('app.url') }}">
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ config('app.url') }}">
-    <meta property="og:site_name" content="Unwarfess">
-    <meta property="og:title" content="Unwarfess — Voice of Warmadewa Students">
-    <meta property="og:description" content="Your voice, your space. Cerita kampus bersama komunitas Warmadewa.">
+    <meta property="og:site_name" content="Universitasfess">
+    <meta property="og:title" content="Universitasfess — Voice of Students">
+    <meta property="og:description" content="Your voice, your space. Cerita kampus bersama komunitas.">
     <meta property="og:image" content="{{ asset('og.png') }}">
     <meta property="og:image:secure_url" content="{{ asset('og.png') }}">
-    <meta property="og:image:alt" content="Unwarfess — Voice of Warmadewa Students">
+    <meta property="og:image:alt" content="Universitasfess — Voice of Students">
     <meta property="og:locale" content="id_ID">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Unwarfess — Voice of Warmadewa Students">
-    <meta name="twitter:description" content="Your voice, your space. Cerita kampus bersama komunitas Warmadewa.">
+    <meta name="twitter:title" content="Universitasfess — Voice of Students">
+    <meta name="twitter:description" content="Your voice, your space. Cerita kampus bersama komunitas.">
     <meta name="twitter:image" content="{{ asset('og.png') }}">
 
     <link rel="icon" type="image/png" href="{{ asset('logo.png') }}">
@@ -41,11 +41,11 @@
     <header class="relative z-30 border-b border-[#dceefa] bg-white/95 shadow-[0_4px_20px_rgba(11,45,89,.04)] backdrop-blur">
         <nav x-data="{ open: false }" @keydown.escape.window="if (open) { open = false; $refs.menuButton.focus(); }" @click.outside="open = false" aria-label="Navigasi utama" class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex min-h-[4.5rem] items-center justify-between gap-3 py-2">
-                <a href="{{ auth()->check() ? route('dashboard') : route('home') }}" class="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ffc629]" aria-label="Unwarfess, beranda">
-                    <img src="{{ asset('logo.png') }}" alt="Logo Unwarfess" width="44" height="44" class="size-11 shrink-0 rounded-2xl object-cover">
+                <a href="{{ auth()->check() ? route('dashboard') : route('home') }}" class="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ffc629]" aria-label="Universitasfess, beranda">
+                    <img src="{{ asset('logo.png') }}" alt="Logo Universitasfess" width="44" height="44" class="size-11 shrink-0 rounded-2xl object-cover">
                     <span class="min-w-0 leading-tight">
-                        <span class="block truncate font-heading text-base font-extrabold tracking-tight text-[#0b2d59] sm:text-lg">Unwarfess</span>
-                        <span class="hidden text-xs font-semibold text-[#58718e] sm:block">Voice of Warmadewa Students</span>
+                        <span class="block truncate font-heading text-base font-extrabold tracking-tight text-[#0b2d59] sm:text-lg">Universitasfess</span>
+                        <span class="hidden text-xs font-semibold text-[#58718e] sm:block">Voice of Students</span>
                     </span>
                 </a>
 
@@ -131,7 +131,7 @@
 
     <footer class="mt-16 border-t border-[#dceefa] bg-white">
         <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-7 text-sm font-semibold text-[#58718e] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-            <span>© {{ now(config('app.timezone', 'Asia/Jakarta'))->year }} Unwarfess · Voice of Warmadewa Students</span>
+            <span>© {{ now(config('app.timezone', 'Asia/Jakarta'))->year }} Universitasfess · Voice of Students</span>
             <a href="{{ route('rules') }}" class="w-fit rounded-lg underline decoration-[#ffc629] decoration-2 underline-offset-4 hover:text-[#0b2d59]">Aturan & keamanan</a>
         </div>
     </footer>

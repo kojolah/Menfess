@@ -123,7 +123,7 @@ class DashboardNavigationTest extends TestCase
 
         $response->assertOk()
             ->assertSee('No stories shared yet.')
-            ->assertSee('Mulai kirim pikiranmu lewat Unwarfess.')
+            ->assertSee('Mulai kirim pikiranmu lewat Universitasfess.')
             ->assertSee(route('menfesses.create'));
     }
 }

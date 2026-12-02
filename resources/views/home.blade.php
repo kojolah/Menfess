@@ -8,10 +8,10 @@
 
             <div class="max-w-2xl">
                 <span class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-extrabold tracking-wide text-[#ffe08a] sm:text-sm">
-                    <span class="size-2 rounded-full bg-[#ffc629]"></span> RUANG CERITA MAHASISWA WARMADEWA
+                    <span class="size-2 rounded-full bg-[#ffc629]"></span> RUANG CERITA MAHASISWA
                 </span>
                 <h1 class="mt-5 font-heading text-4xl leading-[1.12] font-extrabold tracking-tight sm:text-5xl lg:text-6xl">Your Voice,<br><span class="text-[#ffc629]">Your Space.</span></h1>
-                <p class="mt-5 max-w-xl text-base leading-7 text-blue-50 sm:text-lg sm:leading-8">Selamat datang di Unwarfess. Bagikan cerita, sebarkan informasi, dan terhubung dengan komunitas mahasiswa Warmadewa—dengan identitas tetap anonim di ruang publik.</p>
+                <p class="mt-5 max-w-xl text-base leading-7 text-blue-50 sm:text-lg sm:leading-8">Selamat datang di Universitasfess. Bagikan cerita, sebarkan informasi, dan terhubung dengan komunitas mahasiswa—dengan identitas tetap anonim di ruang publik.</p>
                 <div class="mt-7 flex flex-col gap-3 min-[380px]:flex-row">
                     <a href="{{ auth()->check() ? route('menfesses.create') : route('login') }}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#ffc629] px-5 py-3 text-center font-extrabold text-[#0b2d59] shadow-lg shadow-[#071c38]/15 transition hover:-translate-y-0.5 hover:bg-[#ffda66] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                         {{ auth()->check() ? 'Tulis menfess' : 'Mulai berbagi' }} <span aria-hidden="true">→</span>

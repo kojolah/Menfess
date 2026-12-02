@@ -83,7 +83,7 @@ class XApiPublisher implements SocialPublisher
         $accessTokenSecret = trim((string) config('services.x.access_token_secret'));
 
         if ($consumerKey === '' || $consumerSecret === '' || $accessToken === '' || $accessTokenSecret === '') {
-            throw new PublicationNeedsReview('Konfigurasi OAuth 1.0a X belum lengkap. Isi X_API_KEY, X_API_KEY_SECRET, X_ACCESS_TOKEN, dan X_ACCESS_TOKEN_SECRET (User Context untuk @unwarfess), bukan Bearer Token Application-Only.');
+            throw new PublicationNeedsReview('Konfigurasi OAuth 1.0a X belum lengkap. Isi X_API_KEY, X_API_KEY_SECRET, X_ACCESS_TOKEN, dan X_ACCESS_TOKEN_SECRET (User Context untuk @universitasfess), bukan Bearer Token Application-Only.');
         }
 
         if (str_starts_with($accessToken, 'AAAA')) {

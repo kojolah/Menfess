@@ -6,7 +6,7 @@
         <div class="mt-5 rounded-[2rem] bg-gradient-to-br from-[#0b2d59] to-[#174b87] p-6 text-white shadow-[0_20px_55px_rgba(11,45,89,.14)] sm:p-9">
             <p class="text-xs font-extrabold tracking-[.16em] text-[#ffe08a]">RUANG AMAN UNTUK CERITA KAMPUS</p>
             <h1 class="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">Aturan ruang bersama</h1>
-            <p class="mt-3 max-w-2xl text-sm leading-6 text-blue-100 sm:text-base sm:leading-7">Gunakan Unwarfess untuk berbagi cerita dengan aman, saling menghormati, dan menjaga privasi komunitas Warmadewa.</p>
+            <p class="mt-3 max-w-2xl text-sm leading-6 text-blue-100 sm:text-base sm:leading-7">Gunakan Universitasfess untuk berbagi cerita dengan aman, saling menghormati, dan menjaga privasi komunitas.</p>
         </div>
         <div class="mt-5 grid gap-3 sm:grid-cols-2">
             <article class="rounded-[1.4rem] border border-[#dceefa] bg-white p-5 shadow-[0_8px_30px_rgba(11,45,89,.04)]"><span class="grid size-10 place-items-center rounded-xl bg-[#dceefa] font-heading font-extrabold text-[#0b2d59]">01</span><h2 class="mt-4 font-heading font-extrabold text-[#0b2d59]">Jaga privasi</h2><p class="mt-2 text-sm leading-6 text-[#58718e]">Jangan membagikan alamat, nomor telepon, identitas, atau informasi pribadi orang lain tanpa izin.</p></article>

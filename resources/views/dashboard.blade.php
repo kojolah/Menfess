@@ -9,11 +9,11 @@
                 <div class="max-w-2xl">
                     <div class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-extrabold tracking-wide text-[#ffe08a]"><span class="size-2 rounded-full bg-[#ffc629]"></span> YOUR VOICE, YOUR SPACE.</div>
                     <h1 class="mt-4 font-heading text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">Hai, {{ \Illuminate\Support\Str::of($user->name)->explode(' ')->first() }}!</h1>
-                    <p class="mt-2 max-w-xl text-sm leading-6 text-blue-100 sm:text-base sm:leading-7">Selamat datang di ruang ceritamu. Bagikan cerita, sebarkan informasi, dan tetap terhubung dengan komunitas Warmadewa.</p>
+                    <p class="mt-2 max-w-xl text-sm leading-6 text-blue-100 sm:text-base sm:leading-7">Selamat datang di ruang ceritamu. Bagikan cerita, sebarkan informasi, dan tetap terhubung dengan komunitas.</p>
                 </div>
                 <div class="flex items-center gap-3 self-start rounded-2xl border border-white/20 bg-white/10 p-3 sm:self-center sm:p-4">
-                    <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-white p-1.5 shadow-sm"><img src="{{ asset('logo.png') }}" alt="Logo Unwarfess" class="size-full rounded-xl object-cover"></span>
-                    <div><p class="font-heading text-sm font-extrabold text-white">Komunitas Warmadewa</p><p class="mt-0.5 text-xs font-semibold text-blue-100">Instagram · X</p></div>
+                    <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-white p-1.5 shadow-sm"><img src="{{ asset('logo.png') }}" alt="Logo Universitasfess" class="size-full rounded-xl object-cover"></span>
+                    <div><p class="font-heading text-sm font-extrabold text-white">Komunitas</p><p class="mt-0.5 text-xs font-semibold text-blue-100">Instagram · X</p></div>
                 </div>
             </div>
         </div>
@@ -85,7 +85,7 @@
                         <div class="px-5 py-10 text-center sm:px-8">
                             <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-[#dceefa] text-[#0b2d59]" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8m-8 4h5m-9 6 1.8-4.5A8 8 0 1 1 8 19.5L4 20Z" /></svg></span>
                             <h3 class="mt-4 font-heading text-lg font-extrabold text-[#0b2d59]">No stories shared yet.</h3>
-                            <p class="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#58718e]">Belum ada cerita yang kamu bagikan. Mulai kirim pikiranmu lewat Unwarfess.</p>
+                            <p class="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#58718e]">Belum ada cerita yang kamu bagikan. Mulai kirim pikiranmu lewat Universitasfess.</p>
                             <a href="{{ route('menfesses.create') }}" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#ffc629] px-5 py-2.5 font-extrabold text-[#0b2d59] transition hover:bg-[#ffd65e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#174b87]">Tulis menfess pertama <span class="ml-2" aria-hidden="true">→</span></a>
                         </div>
                     @endforelse
