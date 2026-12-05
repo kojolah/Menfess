@@ -122,7 +122,7 @@ class ImagickMenfessImageRenderer
         $dimensions = self::dimensionsFor($format);
         $platform = str_starts_with($format, 'x_') ? 'x' : 'instagram';
         $attachment = $menfess->attachments()->first();
-        $pages = $this->paginateText($menfess->body);
+        $pages = MenfessTextLayout::paginate($menfess->body);
         $temporaryPaths = [];
         $uploadedAssets = [];
         $rows = [];
@@ -133,8 +133,9 @@ class ImagickMenfessImageRenderer
         ]);
 
         try {
+            $publicNumber = $menfess->public_number ?? 'MENFESS-'.str_pad((string) $menfess->id, 6, '0', STR_PAD_LEFT);
             foreach ($pages as $index => $body) {
-                $number = $menfess->public_number.' · '.($index + 1).'/'.count($pages);
+                $number = $publicNumber.' · '.($index + 1).'/'.count($pages);
                 $temporaryPath = $this->renderToTemporaryPath(
                     $body,
                     $menfess->category,
@@ -210,6 +211,7 @@ class ImagickMenfessImageRenderer
         $regularFont = $this->fontManager->font('regular');
         $boldFont = $this->fontManager->font('bold');
         $serifFont = $this->fontManager->font('serif');
+        $emojiFont = $this->fontManager->emojiFont();
         $width = $dimensions['width'];
         $height = $dimensions['height'];
         $image = new Imagick;
@@ -252,13 +254,13 @@ class ImagickMenfessImageRenderer
             $this->drawPhoto($image, $photo, $contentX, $photoY, $contentWidth, $photoHeight, (int) round(26 * $scale));
             $textTop = $photoY + $photoHeight + (int) round(26 * $scale);
             $maxTextHeight = max(1, $numberY - $textTop - (int) round(34 * $scale));
-            $layout = $this->textLayout->fit($image, $body, $regularFont, $contentWidth, $maxTextHeight, (int) round(28 * $scale), (int) round(18 * $scale), 1.32);
-            $this->textLayout->draw($image, $layout['lines'], $regularFont, $layout['font_size'], '#182A4B', $contentX, $textTop, $layout['line_height']);
+            $layout = $this->textLayout->fit($image, $body, $regularFont, $contentWidth, $maxTextHeight, (int) round(28 * $scale), (int) round(18 * $scale), 1.32, $emojiFont);
+            $this->textLayout->draw($image, $layout['lines'], $regularFont, $layout['font_size'], '#182A4B', $contentX, $textTop, $layout['line_height'], $emojiFont);
         } else {
             $textTop = $badgeBottom + (int) round(36 * $scale);
             $maxTextHeight = max(1, $numberY - $textTop - (int) round(32 * $scale));
-            $layout = $this->textLayout->fit($image, $body, $boldFont, $contentWidth, $maxTextHeight, (int) round(42 * $scale), (int) round(24 * $scale), 1.42);
-            $this->textLayout->draw($image, $layout['lines'], $boldFont, $layout['font_size'], '#182A4B', $contentX, $textTop, $layout['line_height']);
+            $layout = $this->textLayout->fit($image, $body, $boldFont, $contentWidth, $maxTextHeight, (int) round(42 * $scale), (int) round(24 * $scale), 1.42, $emojiFont);
+            $this->textLayout->draw($image, $layout['lines'], $boldFont, $layout['font_size'], '#182A4B', $contentX, $textTop, $layout['line_height'], $emojiFont);
         }
 
         $this->drawNumber($image, $boldFont, $number, $cardX + $cardInset, $numberY, $contentWidth);
@@ -374,7 +376,15 @@ class ImagickMenfessImageRenderer
             return null;
         }
 
+        if (! Storage::disk($disk)->exists($path)) {
+            throw new RuntimeException('File lampiran gambar tidak ditemukan di storage: '.$path);
+        }
+
         $bytes = Storage::disk($disk)->get($path);
+        if (! is_string($bytes) || $bytes === '') {
+            throw new RuntimeException('File lampiran gambar kosong atau tidak dapat dibaca.');
+        }
+
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
         if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
             throw new RuntimeException('Format gambar tidak didukung untuk generator.');
@@ -456,46 +466,5 @@ class ImagickMenfessImageRenderer
     private function rgba(string $hex, float $opacity): string
     {
         return sprintf('rgba(%d,%d,%d,%.2f)', hexdec(substr($hex, 1, 2)), hexdec(substr($hex, 3, 2)), hexdec(substr($hex, 5, 2)), $opacity);
-    }
-
-    /** @return array<int, string> */
-    private function paginateText(string $body): array
-    {
-        $units = preg_split('/(?<=[.!?])\s+/u', trim($body), -1, PREG_SPLIT_NO_EMPTY) ?: [trim($body)];
-        $sentences = [];
-        foreach ($units as $unit) {
-            if (mb_strlen($unit) <= 360) {
-                $sentences[] = $unit;
-
-                continue;
-            }
-            $words = preg_split('/\s+/u', $unit, -1, PREG_SPLIT_NO_EMPTY) ?: [$unit];
-            $chunk = '';
-            foreach ($words as $word) {
-                if ($chunk !== '' && mb_strlen($chunk.' '.$word) > 360) {
-                    $sentences[] = $chunk;
-                    $chunk = '';
-                }
-                $chunk = trim($chunk.' '.$word);
-            }
-            if ($chunk !== '') {
-                $sentences[] = $chunk;
-            }
-        }
-
-        $pages = [];
-        $current = '';
-        foreach ($sentences as $sentence) {
-            if ($current !== '' && mb_strlen($current.' '.$sentence) > 360) {
-                $pages[] = $current;
-                $current = '';
-            }
-            $current = trim($current.' '.$sentence);
-        }
-        if ($current !== '') {
-            $pages[] = $current;
-        }
-
-        return $pages ?: [''];
     }
 }

@@ -83,8 +83,9 @@ class MenfessContentFilterService
 
         $spans = [];
         $offset = 0;
-        while (($position = strpos($compact['body'], $needle, $offset)) !== false) {
-            $last = $position + strlen($needle) - 1;
+        $needleLength = mb_strlen($needle, 'UTF-8');
+        while (($position = mb_strpos($compact['body'], $needle, $offset, 'UTF-8')) !== false) {
+            $last = $position + $needleLength - 1;
             if (isset($compact['chars'][$position], $compact['chars'][$last])) {
                 $start = $compact['chars'][$position]['start'];
                 $end = $compact['chars'][$last]['end'];
@@ -98,7 +99,7 @@ class MenfessContentFilterService
                     $spans[] = ['start' => $start, 'end' => $end];
                 }
             }
-            $offset = $position + max(strlen($needle), 1);
+            $offset = $position + max($needleLength, 1);
         }
 
         return $spans;

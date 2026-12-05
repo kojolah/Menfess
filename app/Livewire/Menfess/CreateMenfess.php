@@ -108,10 +108,11 @@ class CreateMenfess extends Component
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
+        $normalizedBody = str_replace(["\r\n", "\r"], "\n", trim($validated['body']));
         $isDraft = $status === 'draft';
         $contentFilter = $isDraft
-            ? new MenfessContentFilterResult(trim($validated['body']), 0)
-            : app(MenfessContentFilterService::class)->filter(trim($validated['body']));
+            ? new MenfessContentFilterResult($normalizedBody, 0)
+            : app(MenfessContentFilterService::class)->filter($normalizedBody);
         $reviewReasons = $isDraft ? [] : array_merge($contentFilter->reviewReasons, app(MenfessAutoReviewService::class)->reasons($contentFilter->body));
         if (! $isDraft && in_array('x', $validated['platforms'], true) && mb_strlen($contentFilter->body) > 280) {
             throw ValidationException::withMessages(['body' => 'Teks untuk X maksimal 280 karakter setelah penyensoran.']);
@@ -132,7 +133,7 @@ class CreateMenfess extends Component
             $menfess = MenfessModel::create([
                 'user_id' => auth()->id(),
                 'category_id' => $validated['categoryId'],
-                'body' => $isDraft ? trim($validated['body']) : $contentFilter->body,
+                'body' => $isDraft ? $normalizedBody : $contentFilter->body,
                 'censored_count' => $isDraft ? 0 : $contentFilter->censoredCount,
                 'filter_status' => $isDraft ? 'not_processed' : ($needsReview ? 'needs_review' : 'passed'),
                 'filtered_at' => $isDraft ? null : now(),

@@ -30,7 +30,7 @@ class PlaywrightMenfessImageRenderer
     public function preview(string $body, Category $category, string $format, ?string $photoPath = null, ?string $publicNumber = null, string $photoDisk = 'local', ?array $theme = null): string
     {
         $dimensions = self::FORMATS[$format] ?? throw new RuntimeException('Format gambar tidak didukung.');
-        $page = $this->paginateText($body)[0];
+        $page = MenfessTextLayout::paginate($body)[0];
         $temporaryPath = $this->renderToTemporaryPath($page, $category, $dimensions, $photoPath, $publicNumber, $theme, $photoDisk);
         $asset = null;
 
@@ -67,7 +67,7 @@ class PlaywrightMenfessImageRenderer
         $dimensions = self::FORMATS[$format] ?? throw new RuntimeException('Format gambar tidak didukung.');
         $platform = str_starts_with($format, 'x_') ? 'x' : 'instagram';
         $attachment = $menfess->attachments()->first();
-        $pages = $this->paginateText($menfess->body);
+        $pages = MenfessTextLayout::paginate($menfess->body);
         $temporaryPaths = [];
         $uploadedAssets = [];
         $rows = [];
@@ -76,8 +76,9 @@ class PlaywrightMenfessImageRenderer
         ]);
 
         try {
+            $publicNumber = $menfess->public_number ?? 'MENFESS-'.str_pad((string) $menfess->id, 6, '0', STR_PAD_LEFT);
             foreach ($pages as $index => $body) {
-                $number = $menfess->public_number.' · '.($index + 1).'/'.count($pages);
+                $number = $publicNumber.' · '.($index + 1).'/'.count($pages);
                 $temporaryPath = $this->renderToTemporaryPath(
                     $body,
                     $menfess->category,
@@ -148,7 +149,13 @@ class PlaywrightMenfessImageRenderer
     {
         $photoUri = null;
         if ($photoPath) {
+            if (! Storage::disk($photoDisk)->exists($photoPath)) {
+                throw new RuntimeException('File lampiran gambar tidak ditemukan di storage: '.$photoPath);
+            }
             $photoBytes = Storage::disk($photoDisk)->get($photoPath);
+            if (! is_string($photoBytes) || $photoBytes === '') {
+                throw new RuntimeException('File lampiran gambar kosong atau tidak dapat dibaca.');
+            }
             $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($photoBytes);
             if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
                 throw new RuntimeException('Format gambar tidak didukung untuk generator.');
@@ -181,7 +188,7 @@ class PlaywrightMenfessImageRenderer
 
         try {
             $process = new Process([config('menfess.node_binary', 'node'), base_path('scripts/render-menfess.mjs')]);
-            $process->setInput(json_encode($payload, JSON_THROW_ON_ERROR));
+            $process->setInput(json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
             $process->setTimeout(60);
             $process->run();
 
@@ -195,48 +202,5 @@ class PlaywrightMenfessImageRenderer
 
             throw $exception;
         }
-    }
-
-    /** @return array<int, string> */
-    private function paginateText(string $body): array
-    {
-        $units = preg_split('/(?<=[.!?])\s+/u', trim($body), -1, PREG_SPLIT_NO_EMPTY) ?: [trim($body)];
-        $sentences = [];
-
-        foreach ($units as $unit) {
-            if (mb_strlen($unit) <= 360) {
-                $sentences[] = $unit;
-
-                continue;
-            }
-
-            $words = preg_split('/\s+/u', $unit, -1, PREG_SPLIT_NO_EMPTY) ?: [$unit];
-            $chunk = '';
-            foreach ($words as $word) {
-                if ($chunk !== '' && mb_strlen($chunk.' '.$word) > 360) {
-                    $sentences[] = $chunk;
-                    $chunk = '';
-                }
-                $chunk = trim($chunk.' '.$word);
-            }
-            if ($chunk !== '') {
-                $sentences[] = $chunk;
-            }
-        }
-
-        $pages = [];
-        $current = '';
-        foreach ($sentences as $sentence) {
-            if ($current !== '' && mb_strlen($current.' '.$sentence) > 360) {
-                $pages[] = $current;
-                $current = '';
-            }
-            $current = trim($current.' '.$sentence);
-        }
-        if ($current !== '') {
-            $pages[] = $current;
-        }
-
-        return $pages ?: [''];
     }
 }

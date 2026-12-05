@@ -64,12 +64,19 @@ class ProcessPublication implements ShouldQueue
             }
             $result = $publisher->publish($publication);
         } catch (PublicationNeedsReview $exception) {
+            Log::warning('Social publication marked as needs_review.', [
+                'publication_job_id' => $publication->id,
+                'menfess_id' => $publication->menfess_id,
+                'platform' => $publication->platform,
+                'reason' => $this->sanitizeLogMessage($exception->getMessage()),
+            ]);
             $this->markNeedsReview($publication, $exception->getMessage());
 
             return;
         } catch (\Throwable $exception) {
             Log::warning('Social publication outcome needs review.', [
                 'publication_job_id' => $publication->id,
+                'menfess_id' => $publication->menfess_id,
                 'platform' => $publication->platform,
                 'exception' => $exception::class,
                 'message' => $this->sanitizeLogMessage($exception->getMessage()),
@@ -119,7 +126,15 @@ class ProcessPublication implements ShouldQueue
         }
 
         $format = $platform === 'x' ? 'x_landscape' : 'instagram_portrait';
-        $kind = $publication->menfess->attachments()->exists() ? 'photo' : 'text';
+        $hasAttachments = $publication->menfess->attachments()->exists();
+        $kind = $hasAttachments ? 'photo' : 'text';
+        Log::info('Rendering publication card image for menfess.', [
+            'menfess_id' => $publication->menfess_id,
+            'publication_job_id' => $publication->id,
+            'platform' => $platform,
+            'format' => $format,
+            'has_attachments' => $hasAttachments,
+        ]);
         $template = Template::query()->where('platform', $platform)->where('kind', $kind)->where('is_active', true)->latest('version')->first();
         $renderer->persistFor($publication->menfess, $format, $template);
         $publication->load('menfess.generatedImages');

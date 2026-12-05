@@ -125,6 +125,9 @@
         @if (session('notice'))
             <div class="mx-auto mt-5 max-w-7xl px-4 sm:px-6 lg:px-8"><div role="status" class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 font-semibold text-emerald-900">{{ session('notice') }}</div></div>
         @endif
+        @if (session('error'))
+            <div class="mx-auto mt-5 max-w-7xl px-4 sm:px-6 lg:px-8"><div role="alert" class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 font-semibold text-rose-900">{{ session('error') }}</div></div>
+        @endif
         {{ $slot ?? '' }}
         @yield('content')
     </main>

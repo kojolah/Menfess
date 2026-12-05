@@ -29,11 +29,19 @@ class InstagramGraphPublisher implements SocialPublisher
 
         $baseUrl = $this->apiBase().'/'.$account['account_id'];
         $imageUrls = $images->map(fn (GeneratedImage $image): string => $this->instagramImageUrl($image))->all();
+        $caption = str_replace(["\r\n", "\r"], "\n", (string) $publicationJob->menfess->body);
+
+        Log::info('Instagram Graph API publishing started.', [
+            'menfess_id' => $publicationJob->menfess_id,
+            'publication_job_id' => $publicationJob->id,
+            'slide_count' => count($imageUrls),
+            'caption_length' => mb_strlen($caption, 'UTF-8'),
+        ]);
 
         if (count($imageUrls) === 1) {
             $container = $this->post($baseUrl.'/media', [
                 'image_url' => $imageUrls[0],
-                'caption' => $publicationJob->menfess->body,
+                'caption' => $caption,
             ], $account['access_token'], 'create media container');
         } else {
             $children = [];
@@ -46,15 +54,22 @@ class InstagramGraphPublisher implements SocialPublisher
             $container = $this->post($baseUrl.'/media', [
                 'media_type' => 'CAROUSEL',
                 'children' => implode(',', $children),
-                'caption' => $publicationJob->menfess->body,
+                'caption' => $caption,
             ], $account['access_token'], 'create carousel container');
         }
 
         $containerId = $container['id'] ?? throw new PublicationNeedsReview('Instagram did not return a publication container ID.');
         $this->waitUntilContainerReady((string) $containerId, $account['access_token']);
         $published = $this->post($baseUrl.'/media_publish', ['creation_id' => $containerId], $account['access_token'], 'publish media container');
+        $publishedId = (string) ($published['id'] ?? throw new PublicationNeedsReview('Instagram did not confirm publication.'));
 
-        return new PublicationResult((string) ($published['id'] ?? throw new PublicationNeedsReview('Instagram did not confirm publication.')));
+        Log::info('Instagram Graph API publishing succeeded.', [
+            'menfess_id' => $publicationJob->menfess_id,
+            'publication_job_id' => $publicationJob->id,
+            'external_post_id' => $publishedId,
+        ]);
+
+        return new PublicationResult($publishedId);
     }
 
     private function waitUntilContainerReady(string $containerId, string $token): void
@@ -123,7 +138,7 @@ class InstagramGraphPublisher implements SocialPublisher
             $request = Http::withToken($token)->acceptJson()->timeout(30);
             $response = $method === 'GET'
                 ? $request->get($url, $payload)
-                : $request->post($url, $payload);
+                : $request->withBody(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'application/json')->post($url);
         } catch (RequestException $exception) {
             // Preserve Meta's response when the HTTP handler throws on an error status.
             $response = $exception->response;

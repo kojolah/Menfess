@@ -23,6 +23,7 @@ return [
         'regular' => env('MENFESS_FONT_REGULAR'),
         'bold' => env('MENFESS_FONT_BOLD'),
         'serif' => env('MENFESS_FONT_SERIF'),
+        'emoji' => env('MENFESS_FONT_EMOJI'),
     ],
     'node_binary' => env('NODE_BINARY', 'node'),
 ];
