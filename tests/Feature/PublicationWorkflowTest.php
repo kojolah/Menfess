@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\ProcessPublication;
 use App\Models\Category;
+use App\Models\InstagramQuotaState;
 use App\Models\Menfess;
 use App\Models\PublicationJob;
 use App\Models\PublicationUsage;
@@ -73,6 +74,41 @@ class PublicationWorkflowTest extends TestCase
         $this->assertSame('published', $job->fresh()->status);
         $this->assertSame('published', $menfess->fresh()->status);
         $this->assertSame('post-123', $job->fresh()->external_post_id);
+    }
+
+    public function test_successful_instagram_post_and_job_retry_do_not_fabricate_meta_quota_usage(): void
+    {
+        config(['menfess.publisher_mode' => 'live']);
+        $syncedAt = now()->subMinutes(2);
+        $state = InstagramQuotaState::create([
+            'id' => 1,
+            'quota_usage' => 13,
+            'quota_total' => 50,
+            'quota_duration' => 86400,
+            'status' => 'ok',
+            'synced_at' => $syncedAt,
+        ]);
+        $menfess = $this->approvedMenfess(['instagram']);
+        $job = $this->job($menfess, 'instagram');
+        $menfess->generatedImages()->create([
+            'platform' => 'instagram',
+            'width' => 1080,
+            'height' => 1350,
+            'disk' => 'cloudinary',
+            'path' => 'rendered.png',
+            'metadata' => ['secure_url' => 'https://res.cloudinary.com/test-cloud/image/upload/rendered.png'],
+        ]);
+        $publisher = \Mockery::mock(PublicationService::class);
+        $publisher->shouldReceive('publish')->once()->andReturn(new PublicationResult('ig-post-confirmed'));
+        $worker = app(ProcessPublication::class, ['publicationId' => $job->id]);
+
+        $worker->handle($publisher);
+        $worker->handle($publisher);
+
+        $this->assertSame('published', $job->fresh()->status);
+        $this->assertSame('ig-post-confirmed', $job->fresh()->external_post_id);
+        $this->assertSame(13, $state->fresh()->quota_usage);
+        $this->assertEquals($syncedAt->timestamp, $state->fresh()->synced_at->timestamp);
     }
 
     public function test_x_api_receives_only_the_sanitized_persisted_text(): void

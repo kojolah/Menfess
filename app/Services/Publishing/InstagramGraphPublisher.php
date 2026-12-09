@@ -172,10 +172,18 @@ class InstagramGraphPublisher implements SocialPublisher
                 try {
                     $state = app(InstagramQuotaService::class)->getState();
                     $state->update([
-                        'status' => 'exhausted',
-                        'quota_usage' => $state->quota_total,
-                        'last_error' => 'Meta content publishing limit reached (50/50).',
-                        'synced_at' => now(),
+                        'status' => 'degraded_paused',
+                        'last_error' => 'Meta rejected a publication request; the last verified quota snapshot was retained.',
+                    ]);
+
+                    Log::warning('Instagram quota snapshot retained after Meta rejected a publication request.', [
+                        'publication_job_id' => $publicationJob->id,
+                        'stage' => $stage,
+                        'error_code' => $errorCode,
+                        'error_subcode' => $errorSubcode,
+                        'quota_usage' => $state->quota_usage,
+                        'quota_total' => $state->quota_total,
+                        'last_valid_synced_at' => $state->synced_at?->toIso8601String(),
                     ]);
                 } catch (\Throwable) {
                     // Do not fail publication exception handling if quota state write fails

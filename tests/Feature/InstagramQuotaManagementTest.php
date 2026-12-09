@@ -14,9 +14,11 @@ use App\Services\Publishing\InstagramGraphPublisher;
 use App\Services\Publishing\InstagramQuotaService;
 use App\Services\Publishing\PublicationNeedsReview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 class InstagramQuotaManagementTest extends TestCase
@@ -50,7 +52,8 @@ class InstagramQuotaManagementTest extends TestCase
         $this->assertSame(1, $state->id);
         $this->assertSame(0, $state->quota_usage);
         $this->assertSame(50, $state->quota_total);
-        $this->assertSame('ok', $state->status);
+        $this->assertSame('unknown', $state->status);
+        $this->assertNull($state->synced_at);
     }
 
     public function test_get_state_returns_existing_singleton_on_subsequent_calls(): void
@@ -131,8 +134,17 @@ class InstagramQuotaManagementTest extends TestCase
         $this->assertSame('auth_error', $result['status']);
     }
 
-    public function test_sync_marks_exhausted_on_quota_exceeded_error_code_9_subcode_2207042(): void
+    public function test_sync_error_does_not_change_last_verified_usage_or_snapshot_time(): void
     {
+        $syncedAt = now()->subMinutes(4);
+        InstagramQuotaState::create([
+            'id' => 1,
+            'quota_usage' => 17,
+            'quota_total' => 50,
+            'quota_duration' => 86400,
+            'status' => 'ok',
+            'synced_at' => $syncedAt,
+        ]);
         Http::fake([
             'graph.instagram.com/*' => Http::response([
                 'error' => ['code' => 9, 'error_subcode' => 2207042, 'message' => 'User is performing too many actions.', 'type' => 'OAuthException'],
@@ -141,7 +153,66 @@ class InstagramQuotaManagementTest extends TestCase
 
         $result = $this->service->syncFromMeta('test');
 
-        $this->assertSame('exhausted', $result['status']);
+        $state = $this->service->getState();
+        $this->assertSame('degraded_paused', $result['status']);
+        $this->assertSame(17, $result['quota_usage']);
+        $this->assertSame(50, $result['quota_total']);
+        $this->assertSame('degraded_paused', $state->status);
+        $this->assertSame(17, $state->quota_usage);
+        $this->assertEquals($syncedAt->timestamp, $state->synced_at->timestamp);
+    }
+
+    public function test_successful_but_malformed_meta_response_preserves_last_valid_snapshot(): void
+    {
+        $syncedAt = now()->subMinutes(3);
+        InstagramQuotaState::create([
+            'id' => 1,
+            'quota_usage' => 12,
+            'quota_total' => 60,
+            'quota_duration' => 86400,
+            'status' => 'ok',
+            'synced_at' => $syncedAt,
+        ]);
+        Http::fake([
+            'graph.instagram.com/*' => Http::response(['data' => [['quota_usage' => 50, 'config' => []]]], 200),
+        ]);
+
+        $result = $this->service->syncFromMeta('test');
+        $state = $this->service->getState();
+
+        $this->assertSame('degraded_operational', $result['status']);
+        $this->assertSame(12, $result['quota_usage']);
+        $this->assertSame(60, $result['quota_total']);
+        $this->assertSame(12, $state->quota_usage);
+        $this->assertEquals($syncedAt->timestamp, $state->synced_at->timestamp);
+        $this->assertStringContainsString('did not contain valid', (string) $state->last_error);
+    }
+
+    public function test_first_live_snapshot_is_not_marked_fresh_before_meta_confirms_it(): void
+    {
+        $state = $this->service->getState();
+
+        $this->assertFalse($this->service->isStateFresh($state));
+        $this->assertFalse($this->service->isAvailable($state));
+    }
+
+    public function test_livewire_quota_error_does_not_claim_the_meta_limit_is_full(): void
+    {
+        InstagramQuotaState::create([
+            'id' => 1,
+            'quota_usage' => 11,
+            'quota_total' => 50,
+            'quota_duration' => 86400,
+            'status' => 'degraded_paused',
+            'last_error' => 'Meta quota sync failed.',
+            'synced_at' => now()->subMinutes(20),
+        ]);
+
+        Livewire::actingAs(User::factory()->create())
+            ->test(CreateMenfess::class)
+            ->assertSee('Kuota Instagram sementara tidak dapat diverifikasi')
+            ->assertSee('11/50')
+            ->assertDontSee('50/50');
     }
 
     public function test_sync_marks_degraded_paused_when_connection_fails_and_snapshot_is_stale(): void
@@ -327,6 +398,18 @@ class InstagramQuotaManagementTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_admin_quota_page_does_not_present_default_values_as_a_meta_snapshot(): void
+    {
+        $publisher = User::factory()->publisher()->create();
+
+        $this->actingAs($publisher)
+            ->get(route('admin.instagram-quota.index'))
+            ->assertOk()
+            ->assertSee('Belum Disinkronkan')
+            ->assertSee('Belum tersedia')
+            ->assertDontSee('0 / 50');
+    }
+
     public function test_admin_instagram_quota_sync_redirects_after_sync(): void
     {
         Http::fake([
@@ -344,6 +427,33 @@ class InstagramQuotaManagementTest extends TestCase
 
         $response->assertRedirect(route('admin.instagram-quota.index'));
         $response->assertSessionHas('notice');
+    }
+
+    public function test_failed_manual_sync_warns_admin_and_retains_the_last_valid_snapshot(): void
+    {
+        $syncedAt = now()->subMinutes(8);
+        InstagramQuotaState::create([
+            'id' => 1,
+            'quota_usage' => 19,
+            'quota_total' => 50,
+            'quota_duration' => 86400,
+            'status' => 'ok',
+            'synced_at' => $syncedAt,
+        ]);
+        Http::fake([
+            'graph.instagram.com/*' => Http::response(['error' => ['message' => 'Temporary error', 'code' => 2]], 500),
+        ]);
+        $publisher = User::factory()->publisher()->create();
+
+        $response = $this->actingAs($publisher)->post(route('admin.instagram-quota.sync'));
+        $state = $this->service->getState();
+
+        $response->assertRedirect(route('admin.instagram-quota.index'))
+            ->assertSessionHas('warning', 'Sinkronisasi Meta belum berhasil. Angka tetap memakai snapshot valid terakhir.');
+        $this->assertSame(19, $state->quota_usage);
+        $this->assertSame(50, $state->quota_total);
+        $this->assertEquals($syncedAt->timestamp, $state->synced_at->timestamp);
+        $this->assertSame('degraded_operational', $state->status);
     }
 
     public function test_non_admin_cannot_access_instagram_quota_page(): void
@@ -499,6 +609,18 @@ class InstagramQuotaManagementTest extends TestCase
         $this->assertSame('ok', $this->service->getState()->status);
     }
 
+    public function test_instagram_quota_sync_is_scheduled_once_every_fifteen_minutes(): void
+    {
+        config(['cache.default' => 'array']);
+        $output = new BufferedOutput;
+        $exitCode = Artisan::call('schedule:list', [], $output);
+        $scheduleOutput = $output->fetch();
+
+        $this->assertSame(0, $exitCode);
+        $this->assertSame(1, substr_count($scheduleOutput, 'instagram:sync-quota'));
+        $this->assertStringContainsString('*/15 * * * *', $scheduleOutput);
+    }
+
     public function test_sync_instagram_quota_command_returns_failure_when_exhausted(): void
     {
         Http::fake([
@@ -583,7 +705,7 @@ class InstagramQuotaManagementTest extends TestCase
         $this->assertSame(0, PublicationJob::where('menfess_id', $users[2]['menfess']->id)->count());
     }
 
-    public function test_instagram_publisher_flips_quota_state_to_exhausted_on_meta_code_9_subcode_2207042(): void
+    public function test_instagram_publisher_error_preserves_last_verified_quota_usage(): void
     {
         config([
             'services.meta.graph_version' => 'v25.0',
@@ -594,13 +716,14 @@ class InstagramQuotaManagementTest extends TestCase
             'services.cloudinary.api_secret' => 'test-api-secret',
         ]);
 
+        $syncedAt = now()->subMinutes(2);
         InstagramQuotaState::create([
             'id' => 1,
             'quota_usage' => 49,
             'quota_total' => 50,
             'quota_duration' => 86400,
             'status' => 'warning',
-            'synced_at' => now(),
+            'synced_at' => $syncedAt,
         ]);
 
         Http::fakeSequence()
@@ -647,7 +770,9 @@ class InstagramQuotaManagementTest extends TestCase
         }
 
         $state = $this->service->getState();
-        $this->assertSame('exhausted', $state->status);
-        $this->assertSame(50, $state->quota_usage);
+        $this->assertSame('degraded_paused', $state->status);
+        $this->assertSame(49, $state->quota_usage);
+        $this->assertSame(50, $state->quota_total);
+        $this->assertEquals($syncedAt->timestamp, $state->synced_at->timestamp);
     }
 }

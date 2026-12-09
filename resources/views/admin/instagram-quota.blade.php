@@ -19,6 +19,11 @@
                 {{ session('notice') }}
             </div>
         @endif
+        @if (session('warning'))
+            <div role="alert" class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-6 text-amber-900">
+                {{ session('warning') }}
+            </div>
+        @endif
 
         <div class="mt-6 grid gap-5 sm:grid-cols-3">
             {{-- Status Badge --}}
@@ -27,6 +32,7 @@
                     'ok' => 'bg-emerald-50 text-emerald-800 ring-emerald-200',
                     'warning' => 'bg-amber-50 text-amber-800 ring-amber-200',
                     'exhausted' => 'bg-rose-50 text-rose-800 ring-rose-200',
+                    'unknown' => 'bg-slate-50 text-slate-700 ring-slate-200',
                     'auth_error' => 'bg-rose-50 text-rose-800 ring-rose-200',
                     'degraded_operational' => 'bg-amber-50 text-amber-800 ring-amber-200',
                     'degraded_paused' => 'bg-rose-50 text-rose-800 ring-rose-200',
@@ -35,7 +41,8 @@
                 $statusLabel = match($state->status) {
                     'ok' => 'Tersedia',
                     'warning' => 'Hampir Penuh (≥90%)',
-                    'exhausted' => 'Penuh (50/50)',
+                    'exhausted' => 'Penuh ('.$state->quota_usage.'/'.$state->quota_total.')',
+                    'unknown' => 'Belum Disinkronkan',
                     'auth_error' => 'Error Autentikasi',
                     'degraded_operational' => 'Degraded – Beroperasi',
                     'degraded_paused' => 'Degraded – Ditangguhkan',
@@ -52,12 +59,12 @@
 
             <article class="rounded-[1.35rem] border border-[#dceefa] bg-white p-5 shadow-[0_8px_30px_rgba(11,45,89,.04)]">
                 <p class="text-xs font-extrabold tracking-[.12em] text-[#174b87]">KUOTA META</p>
-                <p class="mt-3 font-heading text-2xl font-extrabold text-[#0b2d59]">{{ $state->quota_usage }} / {{ $state->quota_total }}</p>
+                <p class="mt-3 font-heading text-2xl font-extrabold text-[#0b2d59]">{{ $state->synced_at ? $state->quota_usage.' / '.$state->quota_total : 'Belum tersedia' }}</p>
                 <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    @php $pct = $state->quota_total > 0 ? min(100, round(($state->quota_usage / $state->quota_total) * 100)) : 0; @endphp
+                    @php $pct = $state->synced_at && $state->quota_total > 0 ? min(100, round(($state->quota_usage / $state->quota_total) * 100)) : 0; @endphp
                     <div class="h-full rounded-full {{ $pct >= 90 ? 'bg-rose-500' : ($pct >= 70 ? 'bg-amber-400' : 'bg-emerald-500') }}" style="width: {{ $pct }}%"></div>
                 </div>
-                <p class="mt-1 text-xs font-semibold text-[#7890aa]">{{ $pct }}% terpakai · {{ $state->quota_total - $state->quota_usage }} slot tersisa</p>
+                <p class="mt-1 text-xs font-semibold text-[#7890aa]">{{ $state->synced_at ? $pct.'% terpakai · '.max(0, $state->quota_total - $state->quota_usage).' slot tersisa' : 'Belum ada snapshot valid dari Meta.' }}</p>
             </article>
 
             <article class="rounded-[1.35rem] border border-[#dceefa] bg-white p-5 shadow-[0_8px_30px_rgba(11,45,89,.04)]">

@@ -33,9 +33,9 @@ class InstagramQuotaService
                 'quota_usage' => 0,
                 'quota_total' => self::DEFAULT_QUOTA_TOTAL,
                 'quota_duration' => self::DEFAULT_DURATION_SECONDS,
-                'status' => 'ok',
+                'status' => 'unknown',
                 'last_error' => null,
-                'synced_at' => now(),
+                'synced_at' => null,
             ]
         );
 
@@ -67,7 +67,6 @@ class InstagramQuotaService
             $state->update([
                 'status' => 'auth_error',
                 'last_error' => 'Instagram account ID or access token is not configured.',
-                'synced_at' => now(),
             ]);
 
             return $this->formatStateArray($state);
@@ -83,11 +82,37 @@ class InstagramQuotaService
 
             if ($response->successful()) {
                 $payload = $response->json();
-                $item = is_array($payload['data'][0] ?? null) ? $payload['data'][0] : $payload;
+                $item = is_array($payload['data'][0] ?? null)
+                    ? $payload['data'][0]
+                    : (is_array($payload) ? $payload : []);
+                $config = is_array($item['config'] ?? null) ? $item['config'] : [];
+                $rawUsage = $item['quota_usage'] ?? null;
+                $rawTotal = $config['quota_total'] ?? null;
 
-                $usage = max(0, (int) ($item['quota_usage'] ?? 0));
-                $total = max(1, (int) ($item['config']['quota_total'] ?? self::DEFAULT_QUOTA_TOTAL));
-                $duration = max(1, (int) ($item['config']['quota_duration'] ?? self::DEFAULT_DURATION_SECONDS));
+                if (! $this->isNonNegativeInteger($rawUsage) || ! $this->isPositiveInteger($rawTotal)) {
+                    $status = $this->isStateFresh($state) ? 'degraded_operational' : 'degraded_paused';
+                    $state->update([
+                        'status' => $status,
+                        'last_error' => 'Meta quota response did not contain valid quota_usage and config.quota_total values.',
+                    ]);
+
+                    Log::warning('Instagram quota sync returned an invalid payload; last valid snapshot retained.', [
+                        'triggered_by' => $triggeredBy,
+                        'http_status' => $response->status(),
+                        'payload_keys' => array_keys($item),
+                        'status' => $status,
+                        'last_valid_synced_at' => $state->synced_at?->toIso8601String(),
+                    ]);
+
+                    return $this->formatStateArray($state);
+                }
+
+                $usage = (int) $rawUsage;
+                $total = (int) $rawTotal;
+                $rawDuration = $config['quota_duration'] ?? null;
+                $duration = $this->isPositiveInteger($rawDuration)
+                    ? (int) $rawDuration
+                    : max(1, (int) ($state->quota_duration ?: self::DEFAULT_DURATION_SECONDS));
 
                 $status = 'ok';
                 if ($usage >= $total) {
@@ -124,10 +149,9 @@ class InstagramQuotaService
 
             if ($response->status() === 401 || $response->status() === 403) {
                 $status = 'auth_error';
-            } elseif ($errorCode === 9 && $errorSubcode === 2207042) {
-                $status = 'exhausted';
-                $safeError = 'Meta content publishing limit reached (50/50).';
-                $state->update(['quota_usage' => $state->quota_total]);
+            } elseif ((int) $errorCode === 9 && (int) $errorSubcode === 2207042) {
+                $status = 'degraded_paused';
+                $safeError = 'Meta rejected the quota request; the last verified quota snapshot was retained.';
             } else {
                 $status = $this->isStateFresh($state) ? 'degraded_operational' : 'degraded_paused';
             }
@@ -135,7 +159,6 @@ class InstagramQuotaService
             $state->update([
                 'status' => $status,
                 'last_error' => mb_substr($safeError, 0, 255),
-                'synced_at' => now(),
             ]);
 
             Log::warning('Instagram publishing quota sync rejected by Meta.', [
@@ -144,6 +167,7 @@ class InstagramQuotaService
                 'error_code' => $errorCode,
                 'error_subcode' => $errorSubcode,
                 'status' => $status,
+                'last_valid_synced_at' => $state->synced_at?->toIso8601String(),
             ]);
 
             return $this->formatStateArray($state);
@@ -161,6 +185,7 @@ class InstagramQuotaService
                 'triggered_by' => $triggeredBy,
                 'exception' => $exception::class,
                 'status' => $status,
+                'last_valid_synced_at' => $state->synced_at?->toIso8601String(),
             ]);
 
             return $this->formatStateArray($state);
@@ -257,6 +282,17 @@ class InstagramQuotaService
         $message = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $message) ?? 'Unknown error';
 
         return trim($message);
+    }
+
+    private function isNonNegativeInteger(mixed $value): bool
+    {
+        return (is_int($value) && $value >= 0)
+            || (is_string($value) && ctype_digit($value));
+    }
+
+    private function isPositiveInteger(mixed $value): bool
+    {
+        return $this->isNonNegativeInteger($value) && (int) $value > 0;
     }
 
     /**

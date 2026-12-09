@@ -120,9 +120,14 @@ class CreateMenfess extends Component
 
         if (! $isDraft && in_array('instagram', $validated['platforms'], true)) {
             $quotaService = app(InstagramQuotaService::class);
-            if (! $quotaService->isAvailable()) {
+            $quotaState = $quotaService->getState();
+            if (! $quotaService->isAvailable($quotaState)) {
+                $message = $quotaState->status === 'exhausted'
+                    ? 'Kuota publikasi Meta benar-benar penuh ('.$quotaState->quota_usage.'/'.$quotaState->quota_total.') berdasarkan sinkronisasi terakhir.'
+                    : 'Status kuota Instagram belum dapat diverifikasi atau sedang ditangguhkan. Silakan periksa kembali setelah sinkronisasi Meta berhasil.';
+
                 throw ValidationException::withMessages([
-                    'platforms' => 'Kuota posting Instagram Meta sedang penuh atau tidak tersedia saat ini. Silakan coba beberapa saat lagi atau pilih kanal X.',
+                    'platforms' => $message,
                 ]);
             }
         }

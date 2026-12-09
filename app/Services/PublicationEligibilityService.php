@@ -29,6 +29,11 @@ class PublicationEligibilityService
      *     global_limit: int,
      *     global_exhausted: bool,
      *     instagram_quota_available: bool,
+     *     instagram_quota_status: string,
+     *     instagram_quota_usage: int,
+     *     instagram_quota_total: int,
+     *     instagram_quota_synced_at: ?Carbon,
+     *     instagram_quota_last_error: ?string,
      *     instagram_remaining_slots: int,
      *     reset_time: string,
      *     next_free_at: ?Carbon,
@@ -79,8 +84,9 @@ class PublicationEligibilityService
         }
 
         $instagramQuotaService = app(InstagramQuotaService::class);
-        $instagramQuotaAvailable = $instagramQuotaService->isAvailable();
-        $instagramRemainingSlots = $instagramQuotaService->getEffectiveRemainingSlots();
+        $instagramQuotaState = $instagramQuotaService->getState();
+        $instagramQuotaAvailable = $instagramQuotaService->isAvailable($instagramQuotaState);
+        $instagramRemainingSlots = $instagramQuotaService->getEffectiveRemainingSlots($instagramQuotaState);
 
         return [
             'free_instagram' => $freeInstagram,
@@ -92,6 +98,11 @@ class PublicationEligibilityService
             'global_limit' => $globalLimit,
             'global_exhausted' => $globalExhausted,
             'instagram_quota_available' => $instagramQuotaAvailable,
+            'instagram_quota_status' => $instagramQuotaState->status,
+            'instagram_quota_usage' => $instagramQuotaState->quota_usage,
+            'instagram_quota_total' => $instagramQuotaState->quota_total,
+            'instagram_quota_synced_at' => $instagramQuotaState->synced_at,
+            'instagram_quota_last_error' => $instagramQuotaState->last_error,
             'instagram_remaining_slots' => $instagramRemainingSlots,
             'reset_time' => '00:00 WIB',
             'next_free_at' => $nextFreeAt?->greaterThan($now) ? $nextFreeAt : null,

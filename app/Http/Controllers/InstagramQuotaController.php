@@ -27,9 +27,17 @@ class InstagramQuotaController extends Controller
 
     public function sync(): RedirectResponse
     {
-        $this->quotaService->syncFromMeta('manual_admin');
+        $result = $this->quotaService->syncFromMeta('manual_admin');
 
-        return redirect()->route('admin.instagram-quota.index')
-            ->with('notice', 'Kuota Instagram berhasil disinkronkan dari Meta API.');
+        if (in_array($result['status'], ['auth_error', 'degraded_operational', 'degraded_paused'], true)) {
+            return redirect()->route('admin.instagram-quota.index')
+                ->with('warning', 'Sinkronisasi Meta belum berhasil. Angka tetap memakai snapshot valid terakhir.');
+        }
+
+        $notice = $result['status'] === 'exhausted'
+            ? 'Sinkronisasi berhasil; Meta mengonfirmasi kuota penuh ('.$result['quota_usage'].'/'.$result['quota_total'].').'
+            : 'Kuota Instagram berhasil disinkronkan dari Meta API.';
+
+        return redirect()->route('admin.instagram-quota.index')->with('notice', $notice);
     }
 }
