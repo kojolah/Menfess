@@ -42,7 +42,7 @@ return [
     ],
 
     'meta' => [
-        'graph_version' => env('META_GRAPH_VERSION', 'v25.0'),
+        'graph_version' => env('META_GRAPH_VERSION', 'v26.0'),
         'instagram_account_id' => env('META_INSTAGRAM_ACCOUNT_ID'),
         'instagram_access_token' => env('META_INSTAGRAM_ACCESS_TOKEN'),
         'instagram_token_expires_at' => env('META_INSTAGRAM_ACCESS_TOKEN_EXPIRES_AT'),

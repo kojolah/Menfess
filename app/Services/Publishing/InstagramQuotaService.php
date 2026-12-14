@@ -4,9 +4,13 @@ namespace App\Services\Publishing;
 
 use App\Models\InstagramQuotaState;
 use App\Models\PublicationJob;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class InstagramQuotaService
 {
@@ -59,7 +63,7 @@ class InstagramQuotaService
     {
         $accountId = trim((string) config('services.meta.instagram_account_id'));
         $token = trim((string) config('services.meta.instagram_access_token'));
-        $version = (string) config('services.meta.graph_version', 'v25.0');
+        $version = (string) config('services.meta.graph_version', 'v26.0');
 
         $state = $this->getState(lockForUpdate: true);
 
@@ -77,7 +81,17 @@ class InstagramQuotaService
         try {
             $response = Http::withToken($token)
                 ->acceptJson()
+                ->connectTimeout(5)
                 ->timeout(15)
+                ->retry(2, 500, function (Throwable $exception, PendingRequest $request, ?string $method): bool {
+                    if ($exception instanceof ConnectionException) {
+                        return true;
+                    }
+
+                    return $exception instanceof RequestException
+                        && $exception->response->status() >= 500
+                        && (int) $exception->response->json('error.code') === 1;
+                }, throw: false)
                 ->get($url, ['fields' => 'quota_usage,config']);
 
             if ($response->successful()) {
@@ -146,6 +160,9 @@ class InstagramQuotaService
             $errorSubcode = is_array($errorData) ? ($errorData['error_subcode'] ?? null) : null;
             $rawMsg = is_array($errorData) ? (string) ($errorData['message'] ?? 'Meta API error') : 'Meta API error';
             $safeError = $this->sanitizeErrorMessage($rawMsg, $token);
+            $traceId = is_array($errorData) && is_string($errorData['fbtrace_id'] ?? null)
+                ? mb_substr($errorData['fbtrace_id'], 0, 100)
+                : null;
 
             if ($response->status() === 401 || $response->status() === 403) {
                 $status = 'auth_error';
@@ -163,15 +180,19 @@ class InstagramQuotaService
 
             Log::warning('Instagram publishing quota sync rejected by Meta.', [
                 'triggered_by' => $triggeredBy,
+                'api_host' => parse_url($url, PHP_URL_HOST),
+                'graph_version' => $version,
                 'http_status' => $response->status(),
                 'error_code' => $errorCode,
                 'error_subcode' => $errorSubcode,
+                'fbtrace_id' => $traceId,
+                'message' => mb_substr($safeError, 0, 240),
                 'status' => $status,
                 'last_valid_synced_at' => $state->synced_at?->toIso8601String(),
             ]);
 
             return $this->formatStateArray($state);
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             $isFresh = $this->isStateFresh($state);
             $status = $isFresh ? 'degraded_operational' : 'degraded_paused';
             $safeError = $this->sanitizeErrorMessage($exception->getMessage(), $token);

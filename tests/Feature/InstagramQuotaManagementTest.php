@@ -16,6 +16,7 @@ use App\Services\Publishing\PublicationNeedsReview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -86,6 +87,76 @@ class InstagramQuotaManagementTest extends TestCase
         $this->assertSame(30, $result['quota_remaining']);
         $this->assertSame('ok', $state->status);
         $this->assertNull($state->last_error);
+    }
+
+    public function test_sync_retries_transient_meta_unknown_error_then_persists_verified_quota(): void
+    {
+        Http::preventStrayRequests();
+        Http::fakeSequence('graph.instagram.com/*')
+            ->push([
+                'error' => [
+                    'message' => 'An unknown error has occurred.',
+                    'code' => 1,
+                    'fbtrace_id' => 'trace-first-attempt',
+                ],
+            ], 500)
+            ->push([
+                'data' => [[
+                    'quota_usage' => 21,
+                    'config' => ['quota_total' => 50, 'quota_duration' => 86400],
+                ]],
+            ], 200);
+
+        $result = $this->service->syncFromMeta('test');
+
+        Http::assertSentCount(2);
+        $this->assertSame('ok', $result['status']);
+        $this->assertSame(21, $result['quota_usage']);
+        $this->assertNotNull($result['synced_at']);
+    }
+
+    public function test_persistent_meta_unknown_error_preserves_snapshot_and_logs_trace_id(): void
+    {
+        $syncedAt = now()->subMinutes(20);
+        InstagramQuotaState::create([
+            'id' => 1,
+            'quota_usage' => 14,
+            'quota_total' => 50,
+            'quota_duration' => 86400,
+            'status' => 'ok',
+            'synced_at' => $syncedAt,
+        ]);
+        Log::spy();
+        Http::preventStrayRequests();
+        Http::fakeSequence('graph.instagram.com/*')
+            ->push([
+                'error' => [
+                    'message' => 'An unknown error has occurred.',
+                    'code' => 1,
+                    'fbtrace_id' => 'trace-persistent-error',
+                ],
+            ], 500)
+            ->push([
+                'error' => [
+                    'message' => 'An unknown error has occurred.',
+                    'code' => 1,
+                    'fbtrace_id' => 'trace-persistent-error',
+                ],
+            ], 500);
+
+        $result = $this->service->syncFromMeta('test');
+        $state = $this->service->getState();
+
+        Http::assertSentCount(2);
+        $this->assertSame('degraded_paused', $result['status']);
+        $this->assertSame(14, $state->quota_usage);
+        $this->assertEquals($syncedAt->timestamp, $state->synced_at->timestamp);
+        Log::shouldHaveReceived('warning')->once()->with(
+            'Instagram publishing quota sync rejected by Meta.',
+            \Mockery::on(fn (array $context): bool => ($context['error_code'] ?? null) === 1
+                && ($context['fbtrace_id'] ?? null) === 'trace-persistent-error'
+                && ! str_contains(json_encode($context, JSON_THROW_ON_ERROR), 'test-meta-token')),
+        );
     }
 
     public function test_sync_marks_exhausted_when_quota_full(): void

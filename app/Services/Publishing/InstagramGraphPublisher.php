@@ -246,7 +246,7 @@ class InstagramGraphPublisher implements SocialPublisher
 
     private function apiBase(): string
     {
-        $version = (string) config('services.meta.graph_version', 'v25.0');
+        $version = (string) config('services.meta.graph_version', 'v26.0');
         if (! preg_match('/^v\d+\.\d+$/', $version)) {
             throw new RuntimeException('META_GRAPH_VERSION must use the format vNN.N.');
         }
